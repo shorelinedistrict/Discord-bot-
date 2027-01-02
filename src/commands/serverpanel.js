@@ -6,7 +6,7 @@ const CHANNELS = {
   departmentHub: "1588219084674437354"
 };
 
-const DASHBOARD_URL = "https://masonfreitasdev.github.io/shoreline-district-dashboard/";
+const DASHBOARD_URL = "https://shorelinedistrict.github.io/shoreline-district-dashboard/?utm_source=chatgpt.com";
 const channel = id => `<#${id}>`;
 
 module.exports = {
