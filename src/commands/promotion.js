@@ -3,6 +3,7 @@ const { nextCaseNumber } = require("../utils/cases");
 
 const BRAND = 0x172B43;
 const SUCCESS = 0x2E9D70;
+const PERSONNEL_BANNER = process.env.PERSONNEL_BANNER_URL;
 
 module.exports = {
   data: new SlashCommandBuilder()
@@ -174,26 +175,42 @@ module.exports = {
 
     const dmDelivered = await user.send({ embeds: [dmEmbed] }).then(() => true).catch(() => false);
 
+    const promotionCount = db.promotions[key].length;
     const staffEmbed = new EmbedBuilder()
-      .setColor(BRAND)
-      .setTitle(`SHORELINE DISTRICT | ${actionLabel.toUpperCase()} COMPLETED`)
-      .setDescription("The member's Discord roles have been updated and the personnel record saved.")
+      .setColor(SUCCESS)
+      .setAuthor({ name: "SHORELINE DISTRICT • PERSONNEL DIVISION", iconURL: interaction.guild.iconURL({ size: 128 }) || undefined })
+      .setTitle(action === "promote" ? "STAFF PROMOTION" : "STAFF DEMOTION")
+      .setDescription("━━━━━━━━━━━━━━━━━━━━━━━━\\nA personnel rank change has been completed.\\n━━━━━━━━━━━━━━━━━━━━━━━━")
       .setThumbnail(user.displayAvatarURL({ size: 256 }))
       .addFields(
-        { name: "Member", value: `${user} (\`${user.tag}\`)`, inline: true },
-        { name: "Previous Role", value: oldRole.name, inline: true },
-        { name: "New Role", value: newRole.name, inline: true },
-        { name: "Personnel Case", value: `#${String(caseNumber).padStart(4, "0")}`, inline: true },
-        { name: "Reason", value: reason },
+        { name: "🪪 Staff Member", value: `${user} (\`${user.tag}\`)`, inline: false },
+        { name: "⬆️ Previous Role", value: oldRole.name, inline: true },
+        { name: "⬇️ New Role", value: newRole.name, inline: true },
+        { name: "📌 Reason", value: reason, inline: false },
+        { name: "Personnel Record", value: `**#${String(caseNumber).padStart(4, "0")}**  •  **${promotionCount}** total rank change(s)`, inline: false },
         { name: "Processed By", value: `${interaction.user}`, inline: true },
-        { name: "Member Notification", value: dmDelivered ? "DM delivered" : "DM not delivered — the member may have DMs disabled.", inline: true }
+        { name: "Member DM", value: dmDelivered ? "Delivered" : "Not delivered", inline: true },
+        { name: "Date", value: `<t:${Math.floor(changedAt.getTime() / 1000)}:F>`, inline: true }
       )
-      .setFooter({ text: "Shoreline District • Confidential Staff Records" })
+      .setFooter({ text: "SHORELINE DISTRICT • CONFIDENTIAL PERSONNEL RECORDS" })
       .setTimestamp(changedAt);
+    if (PERSONNEL_BANNER) staffEmbed.setImage(PERSONNEL_BANNER);
 
-    return interaction.editReply({
-      embeds: [staffEmbed],
-      allowedMentions: { users: [] }
-    });
+    try {
+      const publicMessage = await interaction.channel.send({
+        embeds: [staffEmbed],
+        allowedMentions: { users: [] }
+      });
+      return interaction.editReply({
+        content: `Public personnel announcement posted: ${publicMessage.url}`,
+        allowedMentions: { parse: [] }
+      });
+    } catch (error) {
+      console.error("Could not post public promotion embed:", error);
+      return interaction.editReply({
+        content: "The role change and personnel record were completed, but I could not post the public embed. Check that I have View Channel and Send Messages permissions here.",
+        allowedMentions: { parse: [] }
+      });
+    }
   }
 };
