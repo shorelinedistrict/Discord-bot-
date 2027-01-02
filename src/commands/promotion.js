@@ -1,4 +1,5 @@
 const { SlashCommandBuilder, PermissionFlagsBits, EmbedBuilder } = require("discord.js");
+const { nextCaseNumber } = require("../utils/cases");
 
 const BRAND = 0x172B43;
 const SUCCESS = 0x2E9D70;
@@ -37,6 +38,7 @@ module.exports = {
     const newRole = interaction.options.getRole("new_role", true);
     const oldRole = interaction.options.getRole("old_role", true);
     const reason = interaction.options.getString("reason", true).trim();
+    if (!reason) return interaction.reply({ content: "Please provide a reason that is not blank.", ephemeral: true });
 
     if (user.bot) {
       return interaction.reply({ content: "This command cannot change bot accounts.", ephemeral: true });
@@ -126,7 +128,7 @@ module.exports = {
     const key = `${interaction.guild.id}:${user.id}`;
     db.promotions[key] ||= [];
 
-    const caseNumber = db.promotions[key].length + 1;
+    const caseNumber = nextCaseNumber(db, interaction.guild.id, "promotion");
     const changedAt = new Date();
     const actionLabel = action === "promote" ? "Promotion" : "Demotion";
 
