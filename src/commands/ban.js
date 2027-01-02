@@ -1,10 +1,11 @@
 const { SlashCommandBuilder, PermissionFlagsBits } = require("discord.js");
+const { addModLog } = require("../utils/modlogs");
 
 module.exports = {
   data: new SlashCommandBuilder().setName("ban").setDescription("Ban a member from the server.")
     .addUserOption(o => o.setName("user").setDescription("Member to ban").setRequired(true))
     .addStringOption(o => o.setName("reason").setDescription("Reason").setMaxLength(500)),
-  async execute(i) {
+  async execute(i, client, db, saveData) {
     if (!i.inGuild()) return i.reply({ content: "This command can only be used in a server.", ephemeral: true });
     if (!i.memberPermissions?.has(PermissionFlagsBits.BanMembers)) return i.reply({ content: "You need **Ban Members** permission.", ephemeral: true });
     const user = i.options.getUser("user", true);
@@ -20,6 +21,11 @@ module.exports = {
     await i.deferReply({ ephemeral: true });
     try {
       await i.guild.members.ban(user.id, { reason: `${reason} | Moderator: ${i.user.tag}` });
+      addModLog(db, { guildId: i.guild.id, userId: user.id, action: "Ban", reason, moderator: i.user.tag, moderatorId: i.user.id });
+      try { saveData(); } catch (saveError) {
+        console.error("Ban succeeded but moderation log could not be saved:", saveError);
+        return i.editReply(`🔨 **${user.tag}** was banned, but the moderation log could not be saved.\nReason: ${reason}`);
+      }
       return i.editReply(`🔨 **${user.tag}** was banned.\nReason: ${reason}`);
     } catch (error) {
       console.error("Ban command failed:", error);
