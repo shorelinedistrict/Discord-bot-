@@ -77,7 +77,7 @@ if (fs.existsSync(commandsPath)) {
 
 // Shoreline District automatic welcome and member role assignment.
 const WELCOME_CHANNEL_ID = "1588199255896629401";
-const MEMBER_ROLE_ID = "1588201086114734141";
+const MEMBER_ROLE_ID = "1588191984001093704";
 
 client.on(Events.GuildMemberAdd, async member => {
   try {
