@@ -1,11 +1,12 @@
 const { SlashCommandBuilder, PermissionFlagsBits } = require("discord.js");
+const { addModLog } = require("../utils/modlogs");
 
 module.exports = {
   data: new SlashCommandBuilder().setName("timeout").setDescription("Timeout a member for up to 28 days.")
     .addUserOption(o => o.setName("user").setDescription("Member to timeout").setRequired(true))
     .addIntegerOption(o => o.setName("minutes").setDescription("Duration in minutes (1-40320)").setRequired(true).setMinValue(1).setMaxValue(40320))
     .addStringOption(o => o.setName("reason").setDescription("Reason").setMaxLength(500)),
-  async execute(i) {
+  async execute(i, client, db, saveData) {
     if (!i.inGuild()) return i.reply({ content: "This command can only be used in a server.", ephemeral: true });
     if (!i.memberPermissions?.has(PermissionFlagsBits.ModerateMembers)) return i.reply({ content: "You need **Moderate Members** permission.", ephemeral: true });
     const user = i.options.getUser("user", true);
@@ -22,6 +23,11 @@ module.exports = {
     await i.deferReply({ ephemeral: true });
     try {
       await member.timeout(minutes * 60000, `${reason} | Moderator: ${i.user.tag}`);
+      addModLog(db, { guildId: i.guild.id, userId: user.id, action: `Timeout (${minutes}m)`, reason, moderator: i.user.tag, moderatorId: i.user.id });
+      try { saveData(); } catch (saveError) {
+        console.error("Timeout succeeded but moderation log could not be saved:", saveError);
+        return i.editReply(`⏳ **${user.tag}** was timed out, but the moderation log could not be saved.\nReason: ${reason}`);
+      }
       return i.editReply(`⏳ **${user.tag}** timed out for ${minutes} minute(s).\nReason: ${reason}`);
     } catch (error) {
       console.error("Timeout command failed:", error);
