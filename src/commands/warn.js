@@ -1,4 +1,5 @@
 const { SlashCommandBuilder, PermissionFlagsBits } = require("discord.js");
+const { addModLog } = require("../utils/modlogs");
 
 module.exports = {
   data: new SlashCommandBuilder().setName("warn").setDescription("Issue and record a staff warning.")
@@ -23,6 +24,7 @@ module.exports = {
     db.warnings[key] ||= [];
     const entry = { reason, moderator: i.user.tag, moderatorId: i.user.id, at: new Date().toISOString() };
     db.warnings[key].push(entry);
+    addModLog(db, { guildId: i.guild.id, userId: user.id, action: "Warning", reason, moderator: i.user.tag, moderatorId: i.user.id, at: entry.at });
     saveData();
     const dmDelivered = await user.send(`You received a warning in **${i.guild.name}**.\nReason: ${reason}`).then(() => true).catch(() => false);
     return i.editReply(`⚠️ Warned **${user.tag}**. Total recorded warnings: ${db.warnings[key].length}.\nReason: ${reason}\nMember DM: ${dmDelivered ? "delivered" : "not delivered"}.`);
