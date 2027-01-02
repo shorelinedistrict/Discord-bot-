@@ -136,13 +136,13 @@ client.on(Events.MessageCreate, async message => {
 
 client.once(Events.ClientReady, readyClient => {
   console.log("------------------------------------");
-  console.log("South Florida Roleplay Bot ONLINE");
+  console.log("Shoreline District Bot ONLINE");
   console.log("Logged in as:", readyClient.user.tag);
   console.log("Bot ID:", readyClient.user.id);
   console.log("Guild count:", readyClient.guilds.cache.size);
   console.log("Loaded slash commands:", client.commands.size);
   console.log("------------------------------------");
-  readyClient.user.setActivity("South Florida Roleplay");
+  readyClient.user.setActivity("Shoreline District | ERLC Roleplay");
 });
 
 client.on(Events.InteractionCreate, async interaction => {
