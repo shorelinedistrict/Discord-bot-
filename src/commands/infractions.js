@@ -67,6 +67,7 @@ module.exports = {
       saveData();
 
       const issuedAt = new Date(entry.at);
+      const infractionCount = db.infractions[key].length;
       const caseId = `#${String(caseNumber).padStart(4, "0")}`;
       const dmEmbed = new EmbedBuilder()
         .setColor(INFRACTION_COLOR)
@@ -75,6 +76,7 @@ module.exports = {
         .addFields(
           { name: "Infraction type", value: type, inline: true },
           { name: "Case number", value: caseId, inline: true },
+          { name: "Total infractions", value: String(infractionCount), inline: true },
           { name: "Reason", value: reason },
           { name: "Issued by", value: interaction.user.tag, inline: true },
           { name: "Date issued", value: `<t:${Math.floor(issuedAt.getTime() / 1000)}:F>`, inline: true }
@@ -91,6 +93,7 @@ module.exports = {
           { name: "Member", value: `${user.tag} (<@${user.id}>)`, inline: false },
           { name: "Infraction", value: type, inline: true },
           { name: "Case", value: caseId, inline: true },
+          { name: "Total infractions", value: String(infractionCount), inline: true },
           { name: "Reason", value: reason },
           { name: "Issued by", value: interaction.user.tag, inline: true },
           { name: "DM notification", value: dmDelivered ? "Delivered" : "Could not deliver — the member may have DMs disabled.", inline: true }
@@ -98,7 +101,22 @@ module.exports = {
         .setFooter({ text: "Shoreline District • Staff Records" })
         .setTimestamp(issuedAt);
 
-      return interaction.editReply({ embeds: [staffEmbed], allowedMentions: { parse: [] } });
+      try {
+        const publicMessage = await interaction.channel.send({
+          embeds: [staffEmbed],
+          allowedMentions: { parse: [] }
+        });
+        return interaction.editReply({
+          content: `Public infraction embed posted: ${publicMessage.url}`,
+          allowedMentions: { parse: [] }
+        });
+      } catch (error) {
+        console.error("Could not post public infraction embed:", error);
+        return interaction.editReply({
+          content: "The infraction was saved and the member was notified, but I could not post the public embed. Check that I have View Channel and Send Messages permissions here.",
+          allowedMentions: { parse: [] }
+        });
+      }
     }
 
     const entries = db.infractions?.[key] || [];
