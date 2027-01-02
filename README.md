@@ -1,170 +1,74 @@
-# Shoreline District Discord Bot 🚔
+# Shoreline District Discord Bot
 
-A professional Discord.js v14 bot designed for **Shoreline District**, an Emergency Response: Liberty County (ERLC) roleplay community. Includes department operations, staff management, moderation, ticketing, applications, rank management, and professionally formatted Discord embeds.
+A Discord.js v14 bot for Shoreline District's ERLC roleplay community. The current repository includes moderation, staff personnel records, announcements, channel controls, anti-ping protection, and welcome automation.
 
 ## Requirements
 
-- Node.js 20+
+- Node.js 20 or newer
 - A Discord application and bot created in the Discord Developer Portal
-- Bot permissions:
-  - Manage Channels
-  - View Channels
-  - Send Messages
-  - Read Message History
-  - Attach Files
-  - Manage Messages
-  - Kick Members
-  - Ban Members
-  - Moderate Members
-  - Manage Roles
-- Server Administrator or equivalent permissions for initial setup.
+- A persistent writable host directory for `data.json`
 
-## Run Locally
+Grant only the permissions needed for the features you use: View Channels, Send Messages, Embed Links, Read Message History, Manage Messages, Manage Channels, Manage Roles, Kick Members, Ban Members, and Moderate Members. The bot's highest role must be above every role it needs to manage.
 
-1. Download or clone the repository.
-2. Run `npm install`.
-3. Copy `.env.example` to `.env`.
-4. Configure `DISCORD_TOKEN`, `CLIENT_ID`, and optionally `GUILD_ID`.
-5. Register slash commands using `npm run register`.
-6. Start the bot using `npm start`.
+## Setup
 
-Using `GUILD_ID` registers commands instantly in one test server. Remove it to register globally.
+1. Install dependencies with `npm install`.
+2. Copy `.env.example` to `.env`.
+3. Set `DISCORD_TOKEN` and `CLIENT_ID`. Set `GUILD_ID` to register commands to one test server.
+4. Register slash commands with `npm run register`.
+5. Start the bot with `npm start`.
 
-## Slash Commands
+For BotHosting providers that launch the repository-root `index.js`, the root file starts `src/index.js`. Run `npm run register` separately after adding or changing slash commands; registration is not performed on every restart.
 
-### Department Operations
+If `GUILD_ID` is set, commands are registered to that server. If it is omitted, commands are registered globally, and Discord may take time to propagate the changes.
+
+## Current Slash Commands
+
 | Command | Purpose |
 |---|---|
-| `/onduty` | Clock in for department duty. |
-| `/offduty` | Clock out and record session duration. |
-| `/status` | View department members currently on duty. |
-| `/roster` | View department personnel and recorded ranks. |
-| `/myrank` | Check your current department rank. |
-| `/divisions` | View available department divisions. |
-| `/rules` | Display Shoreline District department regulations. |
-| `/report` | Submit a private departmental report. |
-| `/complaint` | Submit a confidential complaint. |
-| `/loa` | Request a leave of absence. |
-| `/training` | View department training information. |
-
-### Tickets and Support
-| Command | Purpose |
-|---|---|
-| `/ticket` | Publish the Shoreline District support ticket panel. |
-| `/ticket-close` | Close a ticket and generate a transcript. |
-| `/ticket-add` | Add a member to a ticket. |
-| `/ticket-remove` | Remove a member from a ticket. |
-| `/ticket-claim` | Claim an open support ticket. |
-
-Ticket categories:
-- General Support
-- Department Applications
-- Staff Applications
-- Player Reports
-- Basic Questions
-- Staff Escalation
-
-### Moderation
-| Command | Purpose |
-|---|---|
+| `/announce` | Publish an announcement embed to a selected channel. |
+| `/antiping` | Configure the protected role for anti-ping enforcement. |
 | `/ban` | Ban a member. |
+| `/clear` | Bulk-delete up to 100 recent messages. |
+| `/embed` | Publish a custom embed. |
+| `/infraction` | Issue a staff infraction, save it, and attempt to DM the member. |
+| `/infractions issue` | Issue and record a staff infraction. |
+| `/infractions view` | Review a member's recorded infractions. |
 | `/kick` | Kick a member. |
+| `/lock` | Lock the current channel for @everyone. |
+| `/modlogs` | View recent moderation records, when records exist. |
+| `/promotion` | Promote or demote a member by changing one role for another. |
+| `/serverpanel` | Post the Shoreline District server directory. |
 | `/timeout` | Timeout a member for up to 28 days. |
-| `/warn` | Issue and record a warning. |
-| `/warnings` | View recorded warnings. |
-| `/clear` | Delete up to 100 recent messages. |
-| `/lock` | Lock the current channel. |
-| `/unlock` | Unlock the current channel. |
-| `/modlogs` | View recent moderation activity. |
+| `/unlock` | Restore @everyone's channel permission defaults. |
+| `/warn` | Record a warning and attempt to DM the member. |
+| `/warnings` | View a member's recorded warnings. |
+| `/welcome` | Assign the configured member role and post a welcome message. |
 
-### Applications and Recruitment
-| Command | Purpose |
-|---|---|
-| `/application-panel` | Publish the Shoreline District application panel. |
-| `/application-review` | Review an application by ID. |
-| `/application-accept` | Accept an application and optionally grant its configured role. |
-| `/application-deny` | Deny an application with feedback. |
-
-Available application categories:
-- Law Enforcement
-- Fire & Rescue
-- Communications / Dispatch
-- Department Leadership
-- Community Staff
-
-### Management and Administration
-| Command | Purpose |
-|---|---|
-| `/promote` | Record a member's new department rank. |
-| `/demote` | Record a member's new rank and reason. |
-| `/setup` | Configure server channels, staff roles, and department roles. |
-| `/embed` | Create and send custom embeds. |
-| `/announce` | Publish an announcement in a selected channel. |
-| `/userinfo` | View member information, join dates, rank, and warnings. |
-| `/help` | Display the complete command guide. |
+The obsolete `/gang` and `/rp` commands are excluded from loading and registration. The unused AI ticket responder has been removed.
 
 ## Configuration
 
-Use `/setup` as a server administrator to configure:
+The automatic welcome handler in `src/index.js` uses the configured welcome channel and member role IDs. The `/welcome` command uses the same IDs in `src/commands/welcome.js`. Update those constants if the server's channel or role changes.
 
-- **Staff Role:** Controls access to staff ticket management, application reviews, and rank administration.
-- **Moderation Log Channel:** Stores moderation records and ticket transcripts.
-- **Application Review Channel:** Receives new application submissions.
-- **Department Roles:** Configures roles for the server's departments.
-- **Department Leadership Roles:** Controls department-specific management access.
+The `/serverpanel` command contains the server directory channel IDs and dashboard URL in `src/commands/serverpanel.js`.
 
-Configure Discord role hierarchy carefully to ensure the bot can perform authorized actions.
+Anti-ping requires the Message Content privileged intent to be enabled in the Discord Developer Portal. The bot also needs Manage Messages in channels where anti-ping should operate. The automatic welcome role requires the Server Members intent and Manage Roles.
 
-## Data and Privacy
+## Data and backups
 
-Bot records are stored in `data.json` on the host.
+Personnel records, warnings, and anti-ping settings are stored in `data.json` in the repository's host directory. The file is written atomically to reduce the risk of corruption. Use persistent storage and keep secure backups. Do not commit `data.json`, `.env`, or bot credentials.
 
-Stored information includes:
-- Ticket records and statuses.
-- Application submissions and decisions.
-- Department ranks.
-- Warning records.
-- Moderation logs.
-- Duty sessions.
+Personnel case numbers are sequential within each server and category. Existing records are retained when the new counter is initialized.
 
-Back up this file securely. Keep application answers, reports, complaints, and transcripts restricted to authorized personnel.
+## Validation
 
-Use persistent disk storage when deploying the bot.
+Run `npm run check` to load and validate all active slash-command modules. GitHub Actions also runs JavaScript syntax checks and command validation on pushes and pull requests to `main`.
 
-## Deployment
+## Security
 
-GitHub stores and versions the bot's source code but does not independently keep a Discord bot running.
-
-Deploy Shoreline District Bot to a compatible Node.js hosting provider that supports persistent storage and an always-on process.
-
-Configure the following environment variables through the hosting dashboard:
-
-- `DISCORD_TOKEN`
-- `CLIENT_ID`
-- `GUILD_ID` (optional)
-
-Run `npm run register` once to register commands, followed by `npm start` to launch the bot.
-
-Verify hosting limits, uptime policies, and persistent storage availability before deployment.
-
-## Safety and Security
-
-- Never share the Discord bot token.
-- Never commit a real `.env` file.
-- Test moderation and role-management commands in a private test server.
-- Ensure only authorized staff can access sensitive commands.
-- Keep department applications and confidential reports private.
-- Configure role hierarchy and permissions correctly.
-- Maintain secure backups of `data.json`.
-
-## Shoreline District Branding
-
-All bot messages, embeds, ticket panels, application panels, moderation logs, and command responses should consistently use **Shoreline District** branding.
-
-The bot should use a professional law-enforcement and emergency-services roleplay aesthetic appropriate for an ERLC community.
-
-**Project:** Shoreline District  
-**Platform:** Discord  
-**Framework:** Discord.js v14  
-**Runtime:** Node.js 20+  
-**Purpose:** Community operations, department management, moderation, recruitment, and support.
+- Never publish or share the bot token.
+- Keep `.env` out of Git.
+- Test moderation and role-management commands in a private server first.
+- Keep staff records and sensitive channels restricted to authorized staff.
+- Confirm role hierarchy and permissions before enabling moderation commands.
