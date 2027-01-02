@@ -9,37 +9,26 @@ module.exports = {
     .setName("infractions")
     .setDescription("Record or review a member's staff infractions.")
     .addSubcommand(subcommand =>
-      subcommand
-        .setName("issue")
-        .setDescription("Record an infraction and notify the member by DM.")
-        .addUserOption(option =>
-          option.setName("user").setDescription("Member receiving the infraction").setRequired(true))
-        .addStringOption(option =>
-          option.setName("type").setDescription("Infraction type").setRequired(true)
-            .addChoices(
-              { name: "Warning", value: "Warning" },
-              { name: "Strike", value: "Strike" },
-              { name: "Suspension", value: "Suspension" },
-              { name: "Other", value: "Other" }
-            ))
-        .addStringOption(option =>
-          option.setName("reason").setDescription("Reason for the infraction").setRequired(true).setMaxLength(500)))
+      subcommand.setName("issue").setDescription("Record an infraction and notify the member by DM.")
+        .addUserOption(option => option.setName("user").setDescription("Member receiving the infraction").setRequired(true))
+        .addStringOption(option => option.setName("type").setDescription("Infraction type").setRequired(true)
+          .addChoices(
+            { name: "Warning", value: "Warning" },
+            { name: "Strike", value: "Strike" },
+            { name: "Suspension", value: "Suspension" },
+            { name: "Other", value: "Other" }
+          ))
+        .addStringOption(option => option.setName("reason").setDescription("Reason for the infraction").setRequired(true).setMaxLength(500)))
     .addSubcommand(subcommand =>
-      subcommand
-        .setName("view")
-        .setDescription("View a member's recorded infractions.")
-        .addUserOption(option =>
-          option.setName("user").setDescription("Member to review").setRequired(true))),
+      subcommand.setName("view").setDescription("View a member's recorded infractions.")
+        .addUserOption(option => option.setName("user").setDescription("Member to review").setRequired(true))),
 
   async execute(interaction, client, db, saveData) {
+    if (!interaction.inGuild()) return interaction.reply({ content: "This command can only be used in a server.", ephemeral: true });
     if (!interaction.memberPermissions?.has(PermissionFlagsBits.ModerateMembers)) {
-      return interaction.reply({
-        content: "You need **Moderate Members** permission to manage infractions.",
-        ephemeral: true
-      });
+      return interaction.reply({ content: "You need **Moderate Members** permission to manage infractions.", ephemeral: true });
     }
 
-    if (!interaction.inGuild()) return interaction.reply({ content: "This command can only be used in a server.", ephemeral: true });
     const action = interaction.options.getSubcommand();
     const user = interaction.options.getUser("user", true);
     const key = `${interaction.guild.id}:${user.id}`;
@@ -50,6 +39,7 @@ module.exports = {
       }
       const member = await interaction.guild.members.fetch(user.id).catch(() => null);
       if (!member) return interaction.reply({ content: "That user is not currently a member of this server.", ephemeral: true });
+
       if (interaction.guild.ownerId !== interaction.user.id) {
         const actor = await interaction.guild.members.fetch(interaction.user.id);
         if (actor.roles.highest.comparePositionTo(member.roles.highest) <= 0) {
@@ -61,16 +51,6 @@ module.exports = {
       const reason = interaction.options.getString("reason", true).trim();
       if (!reason) return interaction.reply({ content: "Please provide a reason that is not blank.", ephemeral: true });
 
-      await interaction.deferReply({ ephemeral: true });
-      const member = await interaction.guild.members.fetch(user.id).catch(() => null);
-      if (!member) return interaction.reply({ content: "That user is not currently a member of this server.", ephemeral: true });
-      if (user.id === interaction.user.id) return interaction.reply({ content: "You cannot issue an infraction to yourself.", ephemeral: true });
-      if (interaction.guild.ownerId !== interaction.user.id) {
-        const actor = await interaction.guild.members.fetch(interaction.user.id);
-        if (actor.roles.highest.comparePositionTo(member.roles.highest) <= 0) {
-          return interaction.reply({ content: "You can only issue infractions to members below your highest role.", ephemeral: true });
-        }
-      }
       await interaction.deferReply({ ephemeral: true });
       db.infractions ||= {};
       db.infractions[key] ||= [];
@@ -86,16 +66,15 @@ module.exports = {
       db.infractions[key].push(entry);
       saveData();
 
-      
       const issuedAt = new Date(entry.at);
-
+      const caseId = `#${String(caseNumber).padStart(4, "0")}`;
       const dmEmbed = new EmbedBuilder()
         .setColor(INFRACTION_COLOR)
         .setTitle("SHORELINE DISTRICT | STAFF INFRACTION")
         .setDescription("A staff infraction has been recorded for you in Shoreline District.")
         .addFields(
           { name: "Infraction type", value: type, inline: true },
-          { name: "Case number", value: `#${String(caseNumber).padStart(4, "0")}`, inline: true },
+          { name: "Case number", value: caseId, inline: true },
           { name: "Reason", value: reason },
           { name: "Issued by", value: interaction.user.tag, inline: true },
           { name: "Date issued", value: `<t:${Math.floor(issuedAt.getTime() / 1000)}:F>`, inline: true }
@@ -103,39 +82,27 @@ module.exports = {
         .setFooter({ text: "Shoreline District • Staff Records" })
         .setTimestamp(issuedAt);
 
-      const dmResult = await user.send({ embeds: [dmEmbed] })
-        .then(() => true)
-        .catch(() => false);
-
+      const dmDelivered = await user.send({ embeds: [dmEmbed] }).then(() => true).catch(() => false);
       const staffEmbed = new EmbedBuilder()
         .setColor(BRAND_COLOR)
-        .setTitle("INFRACTION RECORDED")
+        .setTitle("SHORELINE DISTRICT | INFRACTION RECORDED")
         .setDescription("The staff record has been saved.")
         .addFields(
           { name: "Member", value: `${user.tag} (<@${user.id}>)`, inline: false },
           { name: "Infraction", value: type, inline: true },
-          { name: "Case", value: `#${String(caseNumber).padStart(4, "0")}`, inline: true },
+          { name: "Case", value: caseId, inline: true },
           { name: "Reason", value: reason },
           { name: "Issued by", value: interaction.user.tag, inline: true },
-          { name: "DM notification", value: dmResult ? "Delivered" : "Could not deliver — the member may have DMs disabled.", inline: true }
+          { name: "DM notification", value: dmDelivered ? "Delivered" : "Could not deliver — the member may have DMs disabled.", inline: true }
         )
         .setFooter({ text: "Shoreline District • Staff Records" })
         .setTimestamp(issuedAt);
 
-      return interaction.editReply({
-        embeds: [staffEmbed],
-        allowedMentions: { parse: [] },
-        ephemeral: true
-      });
+      return interaction.editReply({ embeds: [staffEmbed], allowedMentions: { parse: [] } });
     }
 
     const entries = db.infractions?.[key] || [];
-    if (!entries.length) {
-      return interaction.reply({
-        content: `No recorded infractions for **${user.tag}**.`,
-        ephemeral: true
-      });
-    }
+    if (!entries.length) return interaction.reply({ content: `No recorded infractions for **${user.tag}**.`, ephemeral: true });
 
     const recent = entries.slice(-10).reverse();
     const startNumber = entries.length;
@@ -157,10 +124,6 @@ module.exports = {
       });
     }
 
-    return interaction.reply({
-      embeds: [historyEmbed],
-      allowedMentions: { parse: [] },
-      ephemeral: true
-    });
+    return interaction.reply({ embeds: [historyEmbed], allowedMentions: { parse: [] }, ephemeral: true });
   }
 };
