@@ -3,6 +3,7 @@ const { nextCaseNumber } = require("../utils/cases");
 
 const BRAND_COLOR = 0x172B43;
 const INFRACTION_COLOR = 0xC94B4B;
+const PERSONNEL_BANNER = process.env.PERSONNEL_BANNER_URL;
 
 module.exports = {
   data: new SlashCommandBuilder()
@@ -86,20 +87,24 @@ module.exports = {
 
       const dmDelivered = await user.send({ embeds: [dmEmbed] }).then(() => true).catch(() => false);
       const staffEmbed = new EmbedBuilder()
-        .setColor(BRAND_COLOR)
-        .setTitle("SHORELINE DISTRICT | INFRACTION RECORDED")
-        .setDescription("The staff record has been saved.")
+        .setColor(INFRACTION_COLOR)
+        .setAuthor({ name: "SHORELINE DISTRICT • PERSONNEL DIVISION", iconURL: interaction.guild.iconURL({ size: 128 }) || undefined })
+        .setTitle("STAFF INFRACTION")
+        .setDescription("━━━━━━━━━━━━━━━━━━━━━━━━\\nA formal personnel action has been recorded.\\n━━━━━━━━━━━━━━━━━━━━━━━━")
+        .setThumbnail(user.displayAvatarURL({ size: 256 }))
         .addFields(
-          { name: "Member", value: `${user.tag} (<@${user.id}>)`, inline: false },
-          { name: "Infraction", value: type, inline: true },
-          { name: "Case", value: caseId, inline: true },
-          { name: "Total infractions", value: String(infractionCount), inline: true },
-          { name: "Reason", value: reason },
-          { name: "Issued by", value: interaction.user.tag, inline: true },
-          { name: "DM notification", value: dmDelivered ? "Delivered" : "Could not deliver — the member may have DMs disabled.", inline: true }
+          { name: "🪪 Staff Member", value: `${user} (\`${user.tag}\`)`, inline: false },
+          { name: "🛡️ Punishment", value: type, inline: true },
+          { name: "📎 Appealable", value: "Contact Personnel Management", inline: true },
+          { name: "📌 Reason", value: reason, inline: false },
+          { name: "Personnel Record", value: `**${caseId}**  •  **${infractionCount}** total infraction(s)`, inline: false },
+          { name: "Issued By", value: `${interaction.user}`, inline: true },
+          { name: "Member DM", value: dmDelivered ? "Delivered" : "Not delivered", inline: true },
+          { name: "Date Issued", value: `<t:${Math.floor(issuedAt.getTime() / 1000)}:F>`, inline: true }
         )
-        .setFooter({ text: "Shoreline District • Staff Records" })
+        .setFooter({ text: "SHORELINE DISTRICT • CONFIDENTIAL PERSONNEL RECORDS" })
         .setTimestamp(issuedAt);
+      if (PERSONNEL_BANNER) staffEmbed.setImage(PERSONNEL_BANNER);
 
       try {
         const publicMessage = await interaction.channel.send({
