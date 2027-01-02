@@ -1,4 +1,7 @@
-const { SlashCommandBuilder, PermissionFlagsBits } = require("discord.js");
+const { SlashCommandBuilder, PermissionFlagsBits, EmbedBuilder } = require("discord.js");
+
+const BRAND_COLOR = 0x172B43;
+const INFRACTION_COLOR = 0xC94B4B;
 
 module.exports = {
   data: new SlashCommandBuilder()
@@ -7,7 +10,7 @@ module.exports = {
     .addSubcommand(subcommand =>
       subcommand
         .setName("issue")
-        .setDescription("Record an infraction against a member.")
+        .setDescription("Record an infraction and notify the member by DM.")
         .addUserOption(option =>
           option.setName("user").setDescription("Member receiving the infraction").setRequired(true))
         .addStringOption(option =>
@@ -29,7 +32,10 @@ module.exports = {
 
   async execute(interaction, client, db, saveData) {
     if (!interaction.memberPermissions?.has(PermissionFlagsBits.ModerateMembers)) {
-      return interaction.reply({ content: "You need **Moderate Members** permission to manage infractions.", ephemeral: true });
+      return interaction.reply({
+        content: "You need **Moderate Members** permission to manage infractions.",
+        ephemeral: true
+      });
     }
 
     const action = interaction.options.getSubcommand();
@@ -38,41 +44,101 @@ module.exports = {
 
     if (action === "issue") {
       if (user.bot) {
-        return interaction.reply({ content: "Infractions can only be recorded for server members.", ephemeral: true });
+        return interaction.reply({
+          content: "Infractions can only be recorded for server members.",
+          ephemeral: true
+        });
       }
 
       const type = interaction.options.getString("type", true);
       const reason = interaction.options.getString("reason", true).trim();
+
       db.infractions ||= {};
       db.infractions[key] ||= [];
-      db.infractions[key].push({
+      const entry = {
         type,
         reason,
         moderator: interaction.user.tag,
         moderatorId: interaction.user.id,
         at: new Date().toISOString()
-      });
+      };
+      db.infractions[key].push(entry);
       saveData();
 
+      const caseNumber = db.infractions[key].length;
+      const issuedAt = new Date(entry.at);
+
+      const dmEmbed = new EmbedBuilder()
+        .setColor(INFRACTION_COLOR)
+        .setTitle("SHORELINE DISTRICT | STAFF INFRACTION")
+        .setDescription("A staff infraction has been recorded for you in Shoreline District.")
+        .addFields(
+          { name: "Infraction type", value: type, inline: true },
+          { name: "Case number", value: `#${String(caseNumber).padStart(4, "0")}`, inline: true },
+          { name: "Reason", value: reason },
+          { name: "Issued by", value: interaction.user.tag, inline: true },
+          { name: "Date issued", value: `<t:${Math.floor(issuedAt.getTime() / 1000)}:F>`, inline: true }
+        )
+        .setFooter({ text: "Shoreline District • Staff Records" })
+        .setTimestamp(issuedAt);
+
+      const dmResult = await user.send({ embeds: [dmEmbed] })
+        .then(() => true)
+        .catch(() => false);
+
+      const staffEmbed = new EmbedBuilder()
+        .setColor(BRAND_COLOR)
+        .setTitle("INFRACTION RECORDED")
+        .setDescription("The staff record has been saved.")
+        .addFields(
+          { name: "Member", value: `${user.tag} (<@${user.id}>)`, inline: false },
+          { name: "Infraction", value: type, inline: true },
+          { name: "Case", value: `#${String(caseNumber).padStart(4, "0")}`, inline: true },
+          { name: "Reason", value: reason },
+          { name: "Issued by", value: interaction.user.tag, inline: true },
+          { name: "DM notification", value: dmResult ? "Delivered" : "Could not deliver — the member may have DMs disabled.", inline: true }
+        )
+        .setFooter({ text: "Shoreline District • Staff Records" })
+        .setTimestamp(issuedAt);
+
       return interaction.reply({
-        content: `**INFRACTION RECORDED**\nMember: <@${user.id}>\nType: **${type}**\nReason: ${reason}\nRecorded by: <@${interaction.user.id}>\nTotal recorded: **${db.infractions[key].length}**`,
-        allowedMentions: { users: [user.id, interaction.user.id], parse: [] }
+        embeds: [staffEmbed],
+        allowedMentions: { parse: [] },
+        ephemeral: true
       });
     }
 
     const entries = db.infractions?.[key] || [];
     if (!entries.length) {
-      return interaction.reply({ content: `No recorded infractions for **${user.tag}**.`, ephemeral: true });
+      return interaction.reply({
+        content: `No recorded infractions for **${user.tag}**.`,
+        ephemeral: true
+      });
     }
 
-    const recent = entries.slice(-10);
-    const startNumber = entries.length - recent.length + 1;
-    const lines = recent.map((entry, index) =>
-      `**${startNumber + index}. ${entry.type}** — ${entry.reason}\nModerator: ${entry.moderator} • ${new Date(entry.at).toLocaleDateString()}`
-    );
+    const recent = entries.slice(-10).reverse();
+    const startNumber = entries.length;
+    const historyEmbed = new EmbedBuilder()
+      .setColor(BRAND_COLOR)
+      .setTitle("SHORELINE DISTRICT | INFRACTION HISTORY")
+      .setDescription(`Member: **${user.tag}**\nTotal recorded infractions: **${entries.length}**\nShowing the latest ${recent.length} record(s).`)
+      .setFooter({ text: "Shoreline District • Confidential Staff Records" })
+      .setTimestamp();
+
+    for (let index = 0; index < recent.length; index++) {
+      const entry = recent[index];
+      const caseNumber = startNumber - index;
+      const date = new Date(entry.at);
+      historyEmbed.addFields({
+        name: `Case #${String(caseNumber).padStart(4, "0")} • ${entry.type}`,
+        value: `**Reason:** ${entry.reason}\n**Moderator:** ${entry.moderator}\n**Date:** <t:${Math.floor(date.getTime() / 1000)}:F>`,
+        inline: false
+      });
+    }
 
     return interaction.reply({
-      content: `**INFRACTION HISTORY: ${user.tag}**\nTotal recorded: **${entries.length}**\n\n${lines.join("\n\n")}`,
+      embeds: [historyEmbed],
+      allowedMentions: { parse: [] },
       ephemeral: true
     });
   }
