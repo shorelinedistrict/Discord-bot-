@@ -53,6 +53,7 @@ module.exports = {
     });
     saveData();
 
+    const infractionCount = db.infractions[key].length;
     const caseId = `#${String(caseNumber).padStart(4, "0")}`;
     const dmEmbed = new EmbedBuilder()
       .setColor(WARNING)
@@ -61,6 +62,7 @@ module.exports = {
       .addFields(
         { name: "Infraction", value: type, inline: true },
         { name: "Case Number", value: caseId, inline: true },
+        { name: "Total Infractions", value: String(infractionCount), inline: true },
         { name: "Issued By", value: interaction.user.tag, inline: true },
         { name: "Reason", value: reason },
         { name: "Date Issued", value: `<t:${timestamp}:F>` }
@@ -78,6 +80,7 @@ module.exports = {
         { name: "Staff Member", value: `${user} (${user.tag})`, inline: true },
         { name: "Infraction", value: type, inline: true },
         { name: "Case Number", value: caseId, inline: true },
+        { name: "Total Infractions", value: String(infractionCount), inline: true },
         { name: "Reason", value: reason },
         { name: "Issued By", value: `${interaction.user}`, inline: true },
         { name: "Member DM", value: dmDelivered ? "Delivered" : "Not delivered — their DMs may be disabled.", inline: true },
@@ -86,6 +89,21 @@ module.exports = {
       .setFooter({ text: "Shoreline District • Confidential Staff Records" })
       .setTimestamp(issuedAt);
 
-    return interaction.editReply({ embeds: [staffEmbed], allowedMentions: { users: [] } });
+    try {
+      const publicMessage = await interaction.channel.send({
+        embeds: [staffEmbed],
+        allowedMentions: { users: [] }
+      });
+      return interaction.editReply({
+        content: `Public infraction embed posted: ${publicMessage.url}`,
+        allowedMentions: { parse: [] }
+      });
+    } catch (error) {
+      console.error("Could not post public infraction embed:", error);
+      return interaction.editReply({
+        content: "The infraction was saved and the member was notified, but I could not post the public embed. Check that I have View Channel and Send Messages permissions here.",
+        allowedMentions: { parse: [] }
+      });
+    }
   }
 };
