@@ -40,10 +40,15 @@ function loadData() {
 let db = loadData();
 
 function saveData() {
+  const temporaryFile = `${DATA_FILE}.tmp`;
   try {
-    fs.writeFileSync(DATA_FILE, JSON.stringify(db, null, 2));
+    fs.writeFileSync(temporaryFile, JSON.stringify(db, null, 2), { encoding: "utf8", mode: 0o600 });
+    fs.renameSync(temporaryFile, DATA_FILE);
+    return true;
   } catch (error) {
+    try { if (fs.existsSync(temporaryFile)) fs.unlinkSync(temporaryFile); } catch {}
     console.error("Could not save data.json:", error);
+    throw new Error("Data could not be saved. Check that the host has writable persistent storage.", { cause: error });
   }
 }
 
