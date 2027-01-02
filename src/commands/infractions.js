@@ -1,4 +1,5 @@
 const { SlashCommandBuilder, PermissionFlagsBits, EmbedBuilder } = require("discord.js");
+const { nextCaseNumber } = require("../utils/cases");
 
 const BRAND_COLOR = 0x172B43;
 const INFRACTION_COLOR = 0xC94B4B;
@@ -52,10 +53,13 @@ module.exports = {
 
       const type = interaction.options.getString("type", true);
       const reason = interaction.options.getString("reason", true).trim();
+      if (!reason) return interaction.reply({ content: "Please provide a reason that is not blank.", ephemeral: true });
 
       db.infractions ||= {};
       db.infractions[key] ||= [];
+      const caseNumber = nextCaseNumber(db, interaction.guild.id, "infraction");
       const entry = {
+        caseNumber,
         type,
         reason,
         moderator: interaction.user.tag,
@@ -65,7 +69,7 @@ module.exports = {
       db.infractions[key].push(entry);
       saveData();
 
-      const caseNumber = db.infractions[key].length;
+      
       const issuedAt = new Date(entry.at);
 
       const dmEmbed = new EmbedBuilder()
@@ -127,7 +131,7 @@ module.exports = {
 
     for (let index = 0; index < recent.length; index++) {
       const entry = recent[index];
-      const caseNumber = startNumber - index;
+      const caseNumber = Number.isSafeInteger(entry.caseNumber) ? entry.caseNumber : startNumber - index;
       const date = new Date(entry.at);
       historyEmbed.addFields({
         name: `Case #${String(caseNumber).padStart(4, "0")} • ${entry.type}`,
