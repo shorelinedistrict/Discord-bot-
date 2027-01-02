@@ -39,6 +39,7 @@ module.exports = {
       });
     }
 
+    if (!interaction.inGuild()) return interaction.reply({ content: "This command can only be used in a server.", ephemeral: true });
     const action = interaction.options.getSubcommand();
     const user = interaction.options.getUser("user", true);
     const key = `${interaction.guild.id}:${user.id}`;
@@ -60,6 +61,16 @@ module.exports = {
       const reason = interaction.options.getString("reason", true).trim();
       if (!reason) return interaction.reply({ content: "Please provide a reason that is not blank.", ephemeral: true });
 
+      await interaction.deferReply({ ephemeral: true });
+      const member = await interaction.guild.members.fetch(user.id).catch(() => null);
+      if (!member) return interaction.reply({ content: "That user is not currently a member of this server.", ephemeral: true });
+      if (user.id === interaction.user.id) return interaction.reply({ content: "You cannot issue an infraction to yourself.", ephemeral: true });
+      if (interaction.guild.ownerId !== interaction.user.id) {
+        const actor = await interaction.guild.members.fetch(interaction.user.id);
+        if (actor.roles.highest.comparePositionTo(member.roles.highest) <= 0) {
+          return interaction.reply({ content: "You can only issue infractions to members below your highest role.", ephemeral: true });
+        }
+      }
       await interaction.deferReply({ ephemeral: true });
       db.infractions ||= {};
       db.infractions[key] ||= [];
