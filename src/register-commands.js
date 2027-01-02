@@ -5,7 +5,7 @@ const { REST, Routes } = require("discord.js");
 
 const commandsPath = path.join(__dirname, "commands");
 const commandFiles = fs.readdirSync(commandsPath)
-  .filter(file => file.endsWith(".js"))
+  .filter(file => file.endsWith(".js") && file !== "command.js")
   .sort();
 
 const commands = [];
