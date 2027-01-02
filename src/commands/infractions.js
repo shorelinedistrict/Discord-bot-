@@ -90,7 +90,7 @@ module.exports = {
         .setColor(INFRACTION_COLOR)
         .setAuthor({ name: "SHORELINE DISTRICT • PERSONNEL DIVISION", iconURL: interaction.guild.iconURL({ size: 128 }) || undefined })
         .setTitle("STAFF INFRACTION")
-        .setDescription("━━━━━━━━━━━━━━━━━━━━━━━━\\nA formal personnel action has been recorded.\\n━━━━━━━━━━━━━━━━━━━━━━━━")
+        .setDescription("━━━━━━━━━━━━━━━━━━━━━━━━\nA formal personnel action has been recorded.\n━━━━━━━━━━━━━━━━━━━━━━━━")
         .setThumbnail(user.displayAvatarURL({ size: 256 }))
         .addFields(
           { name: "🪪 Staff Member", value: `${user} (\`${user.tag}\`)`, inline: false },
