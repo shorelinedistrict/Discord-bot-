@@ -2,7 +2,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 const commandsPath = path.join(__dirname, "commands");
-const files = fs.readdirSync(commandsPath).filter(file => file.endsWith(".js")).sort();
+const files = fs.readdirSync(commandsPath).filter(file => file.endsWith(".js") && file !== "command.js").sort();
 const names = new Set();
 let failed = false;
 
