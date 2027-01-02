@@ -94,7 +94,8 @@ module.exports = {
     }
 
     const isGuildOwner = interaction.guild.ownerId === interaction.user.id;
-    const actorHighest = interaction.member.roles.highest;
+    const actorMember = await interaction.guild.members.fetch(interaction.user.id);
+    const actorHighest = actorMember.roles.highest;
     if (!isGuildOwner &&
         (actorHighest.comparePositionTo(newRole) <= 0 || actorHighest.comparePositionTo(oldRole) <= 0)) {
       return interaction.reply({
