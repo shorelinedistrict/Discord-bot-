@@ -17,6 +17,8 @@ jobs:
         with:
           node-version: 24
       - name: Install dependencies
-        run: npm install
+        run: npm install --no-audit --no-fund
+      - name: Check JavaScript syntax
+        run: find . -path ./node_modules -prune -o -name '*.js' -type f -print0 | xargs -0 -n1 node --check
       - name: Validate command modules
         run: npm run check
