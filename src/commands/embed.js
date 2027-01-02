@@ -53,7 +53,7 @@ module.exports = {
       .setColor(parseInt(normalizedColor, 16))
       .setTitle(title)
       .setDescription(message)
-      .setFooter({ text: "South Florida Roleplay" })
+      .setFooter({ text: "Shoreline District" })
       .setTimestamp();
 
     try {
