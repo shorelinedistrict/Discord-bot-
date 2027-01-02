@@ -180,7 +180,7 @@ module.exports = {
       .setColor(SUCCESS)
       .setAuthor({ name: "SHORELINE DISTRICT • PERSONNEL DIVISION", iconURL: interaction.guild.iconURL({ size: 128 }) || undefined })
       .setTitle(action === "promote" ? "STAFF PROMOTION" : "STAFF DEMOTION")
-      .setDescription("━━━━━━━━━━━━━━━━━━━━━━━━\\nA personnel rank change has been completed.\\n━━━━━━━━━━━━━━━━━━━━━━━━")
+      .setDescription("━━━━━━━━━━━━━━━━━━━━━━━━\nA personnel rank change has been completed.\n━━━━━━━━━━━━━━━━━━━━━━━━")
       .setThumbnail(user.displayAvatarURL({ size: 256 }))
       .addFields(
         { name: "🪪 Staff Member", value: `${user} (\`${user.tag}\`)`, inline: false },
