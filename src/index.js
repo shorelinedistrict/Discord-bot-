@@ -21,6 +21,9 @@ const client = new Client({
 
 client.commands = new Collection();
 
+// Enable join-burst monitoring and automatic verification escalation.
+require("./events/antiRaid")(client);
+
 // Simple JSON data store.
 const DATA_FILE = path.join(__dirname, "..", "data.json");
 
