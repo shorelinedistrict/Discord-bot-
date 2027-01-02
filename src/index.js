@@ -51,7 +51,7 @@ function saveData() {
 const commandsPath = path.join(__dirname, "commands");
 
 if (fs.existsSync(commandsPath)) {
-  for (const file of fs.readdirSync(commandsPath).filter(name => name.endsWith(".js"))) {
+  for (const file of fs.readdirSync(commandsPath).filter(name => name.endsWith(".js") && !["command.js", "gang.js", "rp.js"].includes(name))) {
     try {
       const command = require(path.join(commandsPath, file));
       if (command.data?.name && typeof command.execute === "function") {
