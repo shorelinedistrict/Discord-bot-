@@ -6,38 +6,118 @@ const SUCCESS = 0x2E9D70;
 module.exports = {
   data: new SlashCommandBuilder()
     .setName("promotion")
-    .setDescription("Record and notify a member of their promotion.")
+    .setDescription("Promote or demote a member and update their server role.")
     .addUserOption(option =>
-      option.setName("user").setDescription("Member being promoted").setRequired(true))
+      option.setName("user").setDescription("Member whose rank is changing").setRequired(true))
     .addStringOption(option =>
-      option.setName("rank").setDescription("New rank or position").setRequired(true).setMaxLength(100))
+      option.setName("action")
+        .setDescription("Choose whether this is a promotion or demotion")
+        .setRequired(true)
+        .addChoices(
+          { name: "Promote", value: "promote" },
+          { name: "Demote", value: "demote" }
+        ))
+    .addRoleOption(option =>
+      option.setName("new_role").setDescription("Role the member will receive").setRequired(true))
+    .addRoleOption(option =>
+      option.setName("old_role").setDescription("Member's current role to remove").setRequired(true))
     .addStringOption(option =>
-      option.setName("reason").setDescription("Reason for the promotion").setRequired(true).setMaxLength(500)),
+      option.setName("reason").setDescription("Reason for the rank change").setRequired(true).setMaxLength(500)),
 
   async execute(interaction, client, db, saveData) {
     if (!interaction.memberPermissions?.has(PermissionFlagsBits.ManageRoles)) {
       return interaction.reply({
-        content: "You need **Manage Roles** permission to record promotions.",
+        content: "You need **Manage Roles** permission to change personnel roles.",
         ephemeral: true
       });
     }
 
     const user = interaction.options.getUser("user", true);
-    const rank = interaction.options.getString("rank", true).trim();
+    const action = interaction.options.getString("action", true);
+    const newRole = interaction.options.getRole("new_role", true);
+    const oldRole = interaction.options.getRole("old_role", true);
     const reason = interaction.options.getString("reason", true).trim();
 
     if (user.bot) {
-      return interaction.reply({
-        content: "Promotions can only be recorded for server members.",
-        ephemeral: true
-      });
+      return interaction.reply({ content: "This command cannot change bot accounts.", ephemeral: true });
+    }
+
+    if (newRole.id === oldRole.id) {
+      return interaction.reply({ content: "Choose two different roles: one to add and one to remove.", ephemeral: true });
+    }
+
+    if (newRole.id === interaction.guild.id || oldRole.id === interaction.guild.id ||
+        newRole.managed || oldRole.managed) {
+      return interaction.reply({ content: "The @everyone role and integration-managed roles cannot be changed with this command.", ephemeral: true });
     }
 
     const member = await interaction.guild.members.fetch(user.id).catch(() => null);
     if (!member) {
+      return interaction.reply({ content: "That user is not currently a member of this server.", ephemeral: true });
+    }
+
+    if (!member.roles.cache.has(oldRole.id)) {
       return interaction.reply({
-        content: "That user is not currently a member of this server.",
+        content: `The selected current role (**${oldRole.name}**) is not assigned to that member.`,
         ephemeral: true
+      });
+    }
+
+    if (member.roles.cache.has(newRole.id)) {
+      return interaction.reply({
+        content: `That member already has **${newRole.name}**.`,
+        ephemeral: true
+      });
+    }
+
+    if (action === "promote" && newRole.position <= oldRole.position) {
+      return interaction.reply({
+        content: "For a promotion, the new role must be higher than the current role in the server's role list.",
+        ephemeral: true
+      });
+    }
+
+    if (action === "demote" && newRole.position >= oldRole.position) {
+      return interaction.reply({
+        content: "For a demotion, the new role must be lower than the current role in the server's role list.",
+        ephemeral: true
+      });
+    }
+
+    const botMember = await interaction.guild.members.fetchMe();
+    if (botMember.roles.highest.comparePositionTo(newRole) <= 0 ||
+        botMember.roles.highest.comparePositionTo(oldRole) <= 0) {
+      return interaction.reply({
+        content: "I cannot manage one or both selected roles. Move my bot role above them in Server Settings → Roles.",
+        ephemeral: true
+      });
+    }
+
+    const isGuildOwner = interaction.guild.ownerId === interaction.user.id;
+    const actorHighest = interaction.member.roles.highest;
+    if (!isGuildOwner &&
+        (actorHighest.comparePositionTo(newRole) <= 0 || actorHighest.comparePositionTo(oldRole) <= 0)) {
+      return interaction.reply({
+        content: "You can only change roles below your highest role in the server hierarchy.",
+        ephemeral: true
+      });
+    }
+
+    await interaction.deferReply({ ephemeral: true });
+
+    try {
+      // Add the destination role first. If removing the old role fails, roll back the added role.
+      await member.roles.add(newRole, `Shoreline District ${action}: ${reason}`);
+      try {
+        await member.roles.remove(oldRole, `Shoreline District ${action}: ${reason}`);
+      } catch (removeError) {
+        await member.roles.remove(newRole, "Rollback: could not remove the previous role").catch(() => null);
+        throw removeError;
+      }
+    } catch (error) {
+      console.error("Promotion role update failed:", error);
+      return interaction.editReply({
+        content: "The role update could not be completed. No personnel record was created. Check the bot's Manage Roles permission and role hierarchy, then try again."
       });
     }
 
@@ -46,55 +126,59 @@ module.exports = {
     db.promotions[key] ||= [];
 
     const caseNumber = db.promotions[key].length + 1;
-    const promotedAt = new Date();
+    const changedAt = new Date();
+    const actionLabel = action === "promote" ? "Promotion" : "Demotion";
 
     db.promotions[key].push({
       caseNumber,
-      rank,
+      action,
+      oldRoleId: oldRole.id,
+      oldRoleName: oldRole.name,
+      newRoleId: newRole.id,
+      newRoleName: newRole.name,
       reason,
       moderator: interaction.user.tag,
       moderatorId: interaction.user.id,
-      at: promotedAt.toISOString()
+      at: changedAt.toISOString()
     });
     saveData();
 
     const dmEmbed = new EmbedBuilder()
       .setColor(SUCCESS)
-      .setTitle("SHORELINE DISTRICT | PROMOTION")
-      .setDescription(`Congratulations, ${member} — your promotion has been officially recorded.`)
+      .setTitle(`SHORELINE DISTRICT | ${actionLabel.toUpperCase()} NOTICE`)
+      .setDescription(`Your server rank has been updated. This change has been recorded in the Shoreline District personnel system.`)
       .addFields(
-        { name: "New Rank / Position", value: rank, inline: true },
-        { name: "Promotion Case", value: `#${String(caseNumber).padStart(4, "0")}`, inline: true },
+        { name: "Previous Role", value: oldRole.name, inline: true },
+        { name: "New Role", value: newRole.name, inline: true },
+        { name: "Personnel Case", value: `#${String(caseNumber).padStart(4, "0")}`, inline: true },
         { name: "Reason", value: reason },
         { name: "Approved By", value: interaction.user.tag, inline: true },
-        { name: "Date", value: `<t:${Math.floor(promotedAt.getTime() / 1000)}:F>`, inline: true }
+        { name: "Date", value: `<t:${Math.floor(changedAt.getTime() / 1000)}:F>`, inline: true }
       )
       .setFooter({ text: "Shoreline District • Personnel Records" })
-      .setTimestamp(promotedAt);
+      .setTimestamp(changedAt);
 
-    const dmDelivered = await user.send({ embeds: [dmEmbed] })
-      .then(() => true)
-      .catch(() => false);
+    const dmDelivered = await user.send({ embeds: [dmEmbed] }).then(() => true).catch(() => false);
 
     const staffEmbed = new EmbedBuilder()
       .setColor(BRAND)
-      .setTitle("SHORELINE DISTRICT | PROMOTION RECORDED")
-      .setDescription("The personnel record has been updated.")
+      .setTitle(`SHORELINE DISTRICT | ${actionLabel.toUpperCase()} COMPLETED`)
+      .setDescription("The member's Discord roles have been updated and the personnel record saved.")
       .setThumbnail(user.displayAvatarURL({ size: 256 }))
       .addFields(
         { name: "Member", value: `${user} (\`${user.tag}\`)`, inline: true },
-        { name: "New Rank / Position", value: rank, inline: true },
-        { name: "Case Number", value: `#${String(caseNumber).padStart(4, "0")}`, inline: true },
+        { name: "Previous Role", value: oldRole.name, inline: true },
+        { name: "New Role", value: newRole.name, inline: true },
+        { name: "Personnel Case", value: `#${String(caseNumber).padStart(4, "0")}`, inline: true },
         { name: "Reason", value: reason },
-        { name: "Recorded By", value: `${interaction.user}`, inline: true },
-        { name: "Member Notification", value: dmDelivered ? "Delivered by DM" : "Not delivered — the member may have DMs disabled.", inline: true }
+        { name: "Processed By", value: `${interaction.user}`, inline: true },
+        { name: "Member Notification", value: dmDelivered ? "DM delivered" : "DM not delivered — the member may have DMs disabled.", inline: true }
       )
       .setFooter({ text: "Shoreline District • Confidential Staff Records" })
-      .setTimestamp(promotedAt);
+      .setTimestamp(changedAt);
 
-    return interaction.reply({
+    return interaction.editReply({
       embeds: [staffEmbed],
-      ephemeral: true,
       allowedMentions: { users: [] }
     });
   }
