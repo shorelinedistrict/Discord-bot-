@@ -44,17 +44,23 @@ module.exports = {
     const key = `${interaction.guild.id}:${user.id}`;
 
     if (action === "issue") {
-      if (user.bot) {
-        return interaction.reply({
-          content: "Infractions can only be recorded for server members.",
-          ephemeral: true
-        });
+      if (user.bot || user.id === interaction.user.id) {
+        return interaction.reply({ content: "You cannot issue an infraction to a bot or yourself.", ephemeral: true });
+      }
+      const member = await interaction.guild.members.fetch(user.id).catch(() => null);
+      if (!member) return interaction.reply({ content: "That user is not currently a member of this server.", ephemeral: true });
+      if (interaction.guild.ownerId !== interaction.user.id) {
+        const actor = await interaction.guild.members.fetch(interaction.user.id);
+        if (actor.roles.highest.comparePositionTo(member.roles.highest) <= 0) {
+          return interaction.reply({ content: "You can only issue infractions to members below your highest role.", ephemeral: true });
+        }
       }
 
       const type = interaction.options.getString("type", true);
       const reason = interaction.options.getString("reason", true).trim();
       if (!reason) return interaction.reply({ content: "Please provide a reason that is not blank.", ephemeral: true });
 
+      await interaction.deferReply({ ephemeral: true });
       db.infractions ||= {};
       db.infractions[key] ||= [];
       const caseNumber = nextCaseNumber(db, interaction.guild.id, "infraction");
@@ -105,7 +111,7 @@ module.exports = {
         .setFooter({ text: "Shoreline District • Staff Records" })
         .setTimestamp(issuedAt);
 
-      return interaction.reply({
+      return interaction.editReply({
         embeds: [staffEmbed],
         allowedMentions: { parse: [] },
         ephemeral: true
