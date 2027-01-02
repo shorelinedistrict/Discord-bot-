@@ -1,11 +1,12 @@
 {
-  "name": "south-florida-rp-discord-bot",
+  "name": "shoreline-district-discord-bot",
   "version": "1.0.0",
-  "description": "Professional moderation, ticketing, applications, and department tools for South Florida Roleplay.",
+  "description": "Moderation and community management tools for Shoreline District.",
   "main": "src/index.js",
   "scripts": {
     "start": "node src/index.js",
-    "register": "node src/register-commands.js"
+    "register": "node src/register-commands.js",
+    "check": "node src/validate-commands.js"
   },
   "engines": { "node": ">=20.0.0" },
   "dependencies": {
