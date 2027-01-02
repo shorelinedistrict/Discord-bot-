@@ -144,7 +144,18 @@ module.exports = {
       moderatorId: interaction.user.id,
       at: changedAt.toISOString()
     });
-    saveData();
+    try {
+      saveData();
+    } catch (error) {
+      db.promotions[key].pop();
+      if (db.caseCounters?.[`${interaction.guild.id}:promotion`] === caseNumber) {
+        db.caseCounters[`${interaction.guild.id}:promotion`]--;
+      }
+      await member.roles.remove(newRole, "Rollback: personnel record could not be saved").catch(() => null);
+      await member.roles.add(oldRole, "Rollback: personnel record could not be saved").catch(() => null);
+      console.error("Promotion record save failed; attempted role rollback:", error);
+      return interaction.editReply("The personnel record could not be saved. I attempted to restore the member's previous role; verify their roles before retrying.");
+    }
 
     const dmEmbed = new EmbedBuilder()
       .setColor(SUCCESS)
