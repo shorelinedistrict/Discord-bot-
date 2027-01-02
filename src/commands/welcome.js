@@ -1,7 +1,7 @@
 const { SlashCommandBuilder, EmbedBuilder, PermissionFlagsBits } = require("discord.js");
 
 const WELCOME_CHANNEL_ID = "1588199255896629401";
-const MEMBER_ROLE_ID = "1588201086114734141";
+const MEMBER_ROLE_ID = "1588191984001093704";
 
 module.exports = {
   data: new SlashCommandBuilder()
