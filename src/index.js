@@ -124,6 +124,45 @@ client.on(Events.GuildMemberAdd, async member => {
 // Anti-ping enforcement for the configured protected role.
 client.on(Events.MessageCreate, async message => {
   if (!message.guild || message.author.bot) return;
+
+  // Automatically clear a member's AFK status when they speak.
+  const guildAfkUsers = db.afkUsers?.[message.guild.id];
+  if (guildAfkUsers?.[message.author.id]) {
+    delete guildAfkUsers[message.author.id];
+    if (Object.keys(guildAfkUsers).length === 0) delete db.afkUsers[message.guild.id];
+    try {
+      saveData();
+      const backMessage = await message.channel.send({
+        content: `👋 Welcome back, ${message.author}. Your AFK status has been cleared.`,
+        allowedMentions: { users: [], parse: [] }
+      });
+      setTimeout(() => backMessage.delete().catch(() => {}), 7000);
+    } catch (error) {
+      console.error("Could not clear AFK status:", error);
+    }
+  }
+
+  // Let members know when they mention someone who is AFK.
+  const afkUsers = db.afkUsers?.[message.guild.id] || {};
+  const mentionedAfkUsers = [...message.mentions.users.values()]
+    .filter(user => user.id !== message.author.id && afkUsers[user.id]);
+
+  for (const user of mentionedAfkUsers) {
+    const afk = afkUsers[user.id];
+    const elapsed = Math.max(0, Date.now() - Number(afk.since || Date.now()));
+    const minutes = Math.floor(elapsed / 60000);
+    const duration = minutes < 1 ? "Less than a minute" : minutes < 60 ? `${minutes} minute(s)` : `${Math.floor(minutes / 60)} hour(s)`;
+
+    try {
+      await message.reply({
+        content: `💤 **${user.username} is currently AFK.**\n**Reason:** ${afk.reason}\n**Message:** ${afk.reply}\n**Away for:** ${duration}`,
+        allowedMentions: { repliedUser: false, users: [], roles: [], parse: [] }
+      });
+    } catch (error) {
+      console.error("Could not send AFK notice:", error);
+    }
+  }
+
   const protectedRoleId = db.antipingRoles?.[message.guild.id];
   if (!protectedRoleId) return;
   // Let server managers/moderators bypass enforcement.
